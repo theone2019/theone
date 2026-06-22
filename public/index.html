@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>尺寸标注快捷输入</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #1a1d23;
+    color: #e1e2e4;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .container {
+    width: 480px;
+    background: #21242b;
+    border-radius: 12px;
+    padding: 28px 24px 24px;
+    box-shadow: 0 2px 16px rgba(0,0,0,.35);
+  }
+  h1 { font-size: 18px; font-weight: 600; color: #f0f1f2; margin-bottom: 6px; }
+  .subtitle { font-size: 12px; color: #7e818a; margin-bottom: 20px; }
+
+  .section-label {
+    font-size: 11px; font-weight: 500; color: #8b8f98;
+    text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px;
+  }
+  .symbol-row { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+  .sym-btn {
+    min-width: 42px; height: 36px; border: 1px solid #353840;
+    background: #2a2d35; color: #d0d3da; border-radius: 6px;
+    cursor: pointer; font-size: 16px; font-family: inherit;
+    transition: background .12s, border-color .12s;
+    display: flex; align-items: center; justify-content: center; padding: 0 10px;
+  }
+  .sym-btn:hover { background: #353a44; border-color: #4a4f5a; }
+  .sym-btn.active { background: #3b4b6b; border-color: #5b7fcc; color: #e8edff; }
+  .sym-btn.custom-btn { font-size: 12px; min-width: 36px; }
+
+  .input-row { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .input-row label { font-size: 13px; color: #a0a4ae; white-space: nowrap; min-width: 52px; }
+  .main-input {
+    flex: 1; height: 48px; background: #2a2d35; border: 1px solid #353840;
+    border-radius: 8px; color: #f0f1f2; font-size: 22px; font-family: inherit;
+    padding: 0 14px; outline: none; transition: border-color .15s;
+  }
+  .main-input:focus { border-color: #5b7fcc; }
+
+  .tol-section { margin-bottom: 14px; }
+  .tol-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .sign-toggle {
+    width: 36px; height: 32px; border: 1px solid #353840;
+    background: #2a2d35; color: #d0d3da; border-radius: 6px;
+    cursor: pointer; font-size: 16px; font-family: inherit;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .12s;
+  }
+  .sign-toggle:hover { background: #353a44; }
+  .sign-toggle.plus { color: #6bdb8c; }
+  .sign-toggle.minus { color: #e07070; }
+  .tol-input {
+    flex: 1; height: 32px; background: #2a2d35; border: 1px solid #353840;
+    border-radius: 6px; color: #f0f1f2; font-size: 16px; font-family: inherit;
+    padding: 0 10px; outline: none;
+  }
+  .tol-input:focus { border-color: #5b7fcc; }
+  .tol-input::placeholder { color: #555860; font-size: 13px; }
+
+  .preview-box {
+    background: #181a1f; border-radius: 8px; padding: 16px;
+    margin-bottom: 18px; text-align: center; min-height: 52px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .preview-text { font-size: 26px; font-weight: 500; color: #f0f1f2; letter-spacing: .5px; }
+  .preview-sup { font-size: 16px; vertical-align: super; color: #8cc7ff; }
+  .preview-placeholder { font-size: 14px; color: #555860; }
+
+  .action-row { display: flex; gap: 8px; }
+  .btn {
+    flex: 1; height: 42px; border: none; border-radius: 8px;
+    cursor: pointer; font-size: 14px; font-weight: 500; font-family: inherit;
+    transition: background .12s, transform .06s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: #3971db; color: #fff; }
+  .btn-primary:hover { background: #4d82e6; }
+  .btn-secondary { background: #2a2d35; color: #c0c4ce; border: 1px solid #353840; }
+  .btn-secondary:hover { background: #353a44; }
+  .btn-clear {
+    background: transparent; color: #7e818a; border: 1px solid #2e3138;
+    flex: 0 0 60px;
+  }
+  .btn-clear:hover { background: #2a2d35; color: #c0c4ce; }
+
+  .status {
+    margin-top: 12px; font-size: 12px; text-align: center;
+    min-height: 18px; transition: color .2s;
+  }
+  .status.ok { color: #6bdb8c; }
+  .status.err { color: #e07070; }
+
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.55); z-index: 10;
+    justify-content: center; align-items: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: #21242b; border-radius: 12px; padding: 20px;
+    width: 280px; box-shadow: 0 8px 32px rgba(0,0,0,.5);
+  }
+  .modal input {
+    width: 100%; height: 38px; background: #2a2d35; border: 1px solid #353840;
+    border-radius: 6px; color: #f0f1f2; font-size: 16px; padding: 0 10px;
+    outline: none; margin: 10px 0 14px;
+  }
+  .modal input:focus { border-color: #5b7fcc; }
+  .modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>尺寸标注快捷输入</h1>
+  <p class="subtitle">选中 Excel 单元格后，在此输入标注并点击「写入 Excel」</p>
+
+  <div class="section-label">前缀符号</div>
+  <div class="symbol-row" id="symbolRow">
+    <button class="sym-btn active" data-sym="\u03a6" title="直径">\u03a6</button>
+    <button class="sym-btn" data-sym="M" title="螺纹">M</button>
+    <button class="sym-btn" data-sym="\u25a1" title="方形">\u25a1</button>
+    <button class="sym-btn" data-sym="R" title="半径">R</button>
+    <button class="sym-btn" data-sym="SR" title="球半径" style="font-size:13px;min-width:42px;">SR</button>
+    <button class="sym-btn" data-sym="C" title="倒角">C</button>
+    <button class="sym-btn" data-sym="S\u03a6" title="球直径" style="font-size:13px;">S\u03a6</button>
+    <button class="sym-btn custom-btn" id="btnCustomSym" title="自定义符号">+</button>
+  </div>
+
+  <div class="input-row">
+    <label>数值</label>
+    <input class="main-input" id="mainValue" type="text" placeholder="输入尺寸值" autofocus />
+  </div>
+
+  <div class="tol-section">
+    <div class="section-label" style="margin-bottom:6px;">上公差</div>
+    <div class="tol-row">
+      <button class="sign-toggle plus" id="upperSign" data-sign="+">+</button>
+      <input class="tol-input" id="upperVal" type="text" placeholder="上偏差值" />
+    </div>
+  </div>
+
+  <div class="tol-section">
+    <div class="section-label" style="margin-bottom:6px;">下公差</div>
+    <div class="tol-row">
+      <button class="sign-toggle minus" id="lowerSign" data-sign="-">\u2212</button>
+      <input class="tol-input" id="lowerVal" type="text" placeholder="下偏差值" />
+    </div>
+  </div>
+
+  <div class="preview-box" id="previewBox">
+    <span class="preview-placeholder" id="previewContent">输入数值后在此预览</span>
+  </div>
+
+  <div class="action-row">
+    <button class="btn btn-primary" id="btnWrite">写入 Excel</button>
+    <button class="btn btn-secondary" id="btnCopy">复制文本</button>
+    <button class="btn btn-clear" id="btnClear" title="清空全部输入">清空</button>
+  </div>
+
+  <div class="status" id="statusMsg"></div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div style="font-size:14px;font-weight:500;">自定义前缀符号</div>
+    <input id="customSymInput" type="text" placeholder="输入自定义符号" maxlength="8" />
+    <div class="modal-btns">
+      <button class="btn btn-secondary" id="btnModalCancel" style="flex:1;">取消</button>
+      <button class="btn btn-primary" id="btnModalOk" style="flex:1;">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let selectedPrefix = "\u03a6";
+
+  const symbolRow = document.getElementById("symbolRow");
+  const mainValue = document.getElementById("mainValue");
+  const upperSign = document.getElementById("upperSign");
+  const upperVal = document.getElementById("upperVal");
+  const lowerSign = document.getElementById("lowerSign");
+  const lowerVal = document.getElementById("lowerVal");
+  const previewContent = document.getElementById("previewContent");
+  const statusMsg = document.getElementById("statusMsg");
+  const modalOverlay = document.getElementById("modalOverlay");
+  const customSymInput = document.getElementById("customSymInput");
+
+  symbolRow.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn || btn.id === "btnCustomSym") return;
+    symbolRow.querySelectorAll(".sym-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    selectedPrefix = btn.dataset.sym;
+    updatePreview();
+  });
+
+  document.getElementById("btnCustomSym").addEventListener("click", () => {
+    modalOverlay.classList.add("show");
+    customSymInput.value = "";
+    customSymInput.focus();
+  });
+  document.getElementById("btnModalCancel").addEventListener("click", () => {
+    modalOverlay.classList.remove("show");
+  });
+  document.getElementById("btnModalOk").addEventListener("click", () => {
+    const sym = customSymInput.value.trim();
+    if (!sym) return;
+    const existing = symbolRow.querySelector('[data-sym="' + sym + '"]');
+    if (existing) {
+      existing.click();
+    } else {
+      const btn = document.createElement("button");
+      btn.className = "sym-btn";
+      btn.dataset.sym = sym;
+      btn.textContent = sym;
+      btn.title = sym;
+      const customBtn = document.getElementById("btnCustomSym");
+      customBtn.before(btn);
+      btn.click();
+    }
+    modalOverlay.classList.remove("show");
+  });
+  customSymInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") document.getElementById("btnModalOk").click();
+    if (e.key === "Escape") document.getElementById("btnModalCancel").click();
+  });
+  modalOverlay.addEventListener("click", (e) => {
+    if (e.target === modalOverlay) modalOverlay.classList.remove("show");
+  });
+
+  upperSign.addEventListener("click", () => {
+    const cur = upperSign.dataset.sign;
+    if (cur === "+") {
+      upperSign.dataset.sign = "\u00b1";
+      upperSign.textContent = "\u00b1";
+      upperSign.classList.remove("plus");
+    } else {
+      upperSign.dataset.sign = "+";
+      upperSign.textContent = "+";
+      upperSign.classList.add("plus");
+    }
+    updatePreview();
+  });
+  lowerSign.addEventListener("click", () => {
+    const cur = lowerSign.dataset.sign;
+    if (cur === "-") {
+      lowerSign.dataset.sign = "\u00b1";
+      lowerSign.textContent = "\u00b1";
+      lowerSign.classList.remove("minus");
+    } else {
+      lowerSign.dataset.sign = "-";
+      lowerSign.textContent = "\u2212";
+      lowerSign.classList.add("minus");
+    }
+    updatePreview();
+  });
+
+  [mainValue, upperVal, lowerVal].forEach((el) => {
+    el.addEventListener("input", updatePreview);
+  });
+
+  function updatePreview() {
+    const v = mainValue.value.trim();
+    const ut = upperVal.value.trim();
+    const lt = lowerVal.value.trim();
+    if (!v && !ut && !lt) {
+      previewContent.className = "preview-placeholder";
+      previewContent.textContent = "输入数值后在此预览";
+      return;
+    }
+    const us = upperSign.dataset.sign;
+    const ls = lowerSign.dataset.sign;
+    const base = selectedPrefix + (v || "");
+
+    let html = "";
+    if (ut && lt && us === "+" && ls === "-" && ut === lt) {
+      html = escapeHtml(base) + "\u00b1" + escapeHtml(ut);
+    } else {
+      html = escapeHtml(base);
+      if (ut) html += '<span class="preview-sup">' + escapeHtml(us + ut) + '</span>';
+      if (lt) html += '<span class="preview-sup">' + escapeHtml(ls + lt) + '</span>';
+    }
+    previewContent.className = "preview-text";
+    previewContent.innerHTML = html;
+  }
+
+  function escapeHtml(s) {
+    const d = document.createElement("div");
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  document.getElementById("btnWrite").addEventListener("click", async () => {
+    const v = mainValue.value.trim();
+    if (!v) {
+      showStatus("请先输入尺寸数值", "err");
+      return;
+    }
+    showStatus("正在写入...", "");
+    try {
+      const resp = await fetch("/api/write", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prefix: selectedPrefix,
+          value: v,
+          upper_sign: upperSign.dataset.sign,
+          upper_val: upperVal.value.trim(),
+          lower_sign: lowerSign.dataset.sign,
+          lower_val: lowerVal.value.trim(),
+        }),
+      });
+      const data = await resp.json();
+      if (data.ok) {
+        showStatus("已写入: " + data.text, "ok");
+      } else {
+        showStatus(data.error || "写入失败", "err");
+      }
+    } catch (err) {
+      showStatus("无法连接服务，请确认 server.js 已启动", "err");
+    }
+  });
+
+  document.getElementById("btnCopy").addEventListener("click", () => {
+    const v = mainValue.value.trim();
+    if (!v) {
+      showStatus("请先输入尺寸数值", "err");
+      return;
+    }
+    const us = upperSign.dataset.sign;
+    const ls = lowerSign.dataset.sign;
+    const ut = upperVal.value.trim();
+    const lt = lowerVal.value.trim();
+    let text = selectedPrefix + v;
+    if (ut && lt && us === "+" && ls === "-" && ut === lt) {
+      text += "\u00b1" + ut;
+    } else {
+      if (ut) text += us + ut;
+      if (lt) text += ls + lt;
+    }
+    navigator.clipboard.writeText(text).then(() => {
+      showStatus("已复制到剪贴板", "ok");
+    }).catch(() => {
+      showStatus("复制失败", "err");
+    });
+  });
+
+  document.getElementById("btnClear").addEventListener("click", () => {
+    mainValue.value = "";
+    upperVal.value = "";
+    lowerVal.value = "";
+    upperSign.dataset.sign = "+";
+    upperSign.textContent = "+";
+    upperSign.classList.add("plus");
+    lowerSign.dataset.sign = "-";
+    lowerSign.textContent = "\u2212";
+    lowerSign.classList.add("minus");
+    previewContent.className = "preview-placeholder";
+    previewContent.textContent = "输入数值后在此预览";
+    showStatus("", "");
+    mainValue.focus();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && e.key === "Enter") {
+      e.preventDefault();
+      document.getElementById("btnWrite").click();
+    }
+    if (e.key === "Escape") {
+      document.getElementById("btnClear").click();
+    }
+  });
+
+  function showStatus(msg, type) {
+    statusMsg.textContent = msg;
+    statusMsg.className = "status " + type;
+    if (type === "ok") {
+      setTimeout(() => {
+        if (statusMsg.textContent === msg) {
+          statusMsg.textContent = "";
+          statusMsg.className = "status";
+        }
+      }, 2500);
+    }
+  }
+
+  updatePreview();
+</script>
+</body>
+</html>
